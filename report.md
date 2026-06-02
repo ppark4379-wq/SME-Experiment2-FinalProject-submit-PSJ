@@ -1,4 +1,6 @@
 # Smart Mobility Engineering Experiment 2 Final Project Report
+Student ID: 12214278
+Name: 박성준
 
 ## 1. Motivation & Introduction
 
@@ -112,12 +114,42 @@ Runtime은 공개 700명 기준 약 70.1초로 측정되었다. Hidden test set�
 
 ## 5. Reference
 
-| Reference topic | How it was used |
-|---|---|
-| SciPy `least_squares` and `soft_l1` robust loss | Nonlinear robust refinement 구현에 사용 |
-| Median Absolute Deviation | residual scale estimation과 robust z-normalization에 사용 |
-| Geometric median and Weiszfeld iteration | hypothesis cloud의 robust consensus center 계산에 사용 |
-| GDOP concept in localization | base station geometry stability score 설계에 반영 |
-| RTT/NLOS localization background | RTT measurement가 delay, multipath, NLOS에 의해 biased될 수 있다는 문제 배경으로 활용 |
+본 프로젝트에서는 기존 방법을 그대로 복사하지 않고, localization 문제에 필요한 개념들을 참고한 뒤 본 과제의 RTT dataset과 hidden test 조건에 맞게 재구성하였다. 특히 참고한 개념과 본인이 구현한 부분을 명확히 구분하기 위해 아래와 같이 정리하였다.
 
-본 프로젝트에서 참고한 기존 개념들은 robust optimization, robust scale estimation, geometric median, geometry-aware localization에 관한 일반적인 방법들이다. 제안 방법의 차별점은 이 개념들을 단순히 각각 적용한 것이 아니라, OUB-dominant branch와 conservative symmetric fallback을 함께 두고, 여러 deterministic subset에서 생성된 localization hypothesis cloud의 self-consistency를 GT 없이 평가하도록 결합한 점이다.
+### 5.1 SciPy `least_squares` documentation
+
+SciPy `least_squares` documentation에서는 nonlinear least squares solver의 사용 방식, bound constraint, analytic Jacobian 입력 방식, `soft_l1` robust loss, `max_nfev`를 통한 반복 횟수 제한 방식을 참고하였다.
+
+다만 SciPy는 solver API만 제공한다. 본 프로젝트의 OUB residual, deterministic subset library, hypothesis cloud scoring, geometric median consensus, conservative symmetric fallback 구조는 본 과제 조건에 맞게 직접 설계하였다. 즉, SciPy는 최적화 도구로 사용되었고, 위치 추정 알고리즘 자체는 본 프로젝트에서 구성하였다.
+
+### 5.2 Median Absolute Deviation and robust scale estimation
+
+Median Absolute Deviation은 outlier에 민감한 mean/std 대신 median과 MAD를 이용하여 residual scale을 안정적으로 추정하는 개념으로 참고하였다. 본 프로젝트에서는 `1.4826 * MAD`를 robust scale estimate로 사용하였다.
+
+본 방법에서는 MAD를 단순히 outlier threshold를 정하는 용도로만 사용하지 않았다. Residual agreement, cloud consistency, geometry stability score의 scale을 맞추기 위한 robust z-normalization에 사용하였다. 이를 통해 특정 score 항목 하나가 지나치게 커져 최종 hypothesis selection을 지배하는 문제를 줄이고자 하였다.
+
+### 5.3 Geometric median and Weiszfeld-style iteration
+
+Geometric median은 여러 점의 평균보다 outlier에 덜 민감한 robust center를 찾는 방법으로 참고하였다. 일반적인 평균은 일부 hypothesis가 멀리 벗어날 경우 중심이 크게 흔들릴 수 있으므로, 본 프로젝트에서는 geometric median을 사용하였다.
+
+본 프로젝트에서 직접 적용한 부분은 localization hypothesis cloud의 중심 계산과 elite hypothesis consensus이다. 여러 subset에서 생성된 위치 후보들 중 안정적으로 모이는 위치를 선택하기 위해 전체 hypothesis cloud의 geometric median을 계산하고, 이후 score가 좋은 elite hypothesis들에 대해 다시 geometric median을 계산하였다.
+
+### 5.4 GDOP / DOP concept in localization
+
+GDOP 또는 DOP 개념은 base station 또는 satellite geometry가 positioning accuracy에 영향을 준다는 점을 참고하였다. 같은 measurement error가 있더라도 anchor 배치가 좋지 않으면 위치 오차가 더 크게 증폭될 수 있다.
+
+본 프로젝트에서는 기존 GDOP 공식을 그대로 사용하는 대신, 각 hypothesis 위치에서 base station 방향 vector로 Jacobian을 구성하고, regularized inverse 기반의 geometry stability score를 설계하였다. 이 score는 residual만 작은 후보가 아니라, 기하적으로도 안정적인 후보를 선택하기 위해 사용하였다.
+
+### 5.5 RTT/NLOS localization background
+
+RTT measurement는 NLOS, multipath, propagation delay에 의해 실제 거리보다 크게 관측될 수 있다는 localization 문제 배경을 참고하였다. 이 점은 one-sided upper-bound loss를 고려하게 된 주요 동기이다.
+
+하지만 본 프로젝트에서는 별도의 NLOS classification model이나 학습 기반 bias correction을 사용하지 않았다. Public data에서 관찰한 positive range bias 가능성을 바탕으로 OUB branch를 설계하되, hidden data에서 bias assumption이 달라질 위험을 줄이기 위해 symmetric robust fallback을 추가하였다. 따라서 최종 방법은 public GT에 직접 맞춘 bias correction이 아니라, GT-free score 기반의 multi-branch consensus 방식이다.
+
+### 5.6 Project README and evaluation rule
+
+Project README에서는 제출 파일 구성, `DH_FR1.mat` 파일명, `main()` 함수 정의, `p_hat` shape `(2, num_user)`, `num_user = d_hat.shape[1]`, 10분 실행 제한, GT-free inference 조건을 참고하였다.
+
+본 구현에서는 이 규칙을 만족하도록 `main.py`가 `p`를 로드하지 않고 `d_hat`과 base station 좌표만으로 `p_hat`을 반환하게 하였다. `train.py`에서는 `main.py`와 동일한 localization algorithm을 포함하였고, GT `p`는 `p_hat` 계산이 끝난 뒤 offline evaluation metric 계산에만 사용하였다.
+
+정리하면, 본 프로젝트에서 참고한 기존 개념들은 robust optimization, robust scale estimation, robust consensus, geometry-aware localization에 관한 기본 아이디어를 제공하였다. 그러나 최종 알고리즘은 단순히 기존 방법 하나를 적용한 것이 아니라, OUB-dominant branch, deterministic subset hypothesis cloud, residual agreement, cloud consistency, geometry stability, geometric median consensus, conservative symmetric fallback을 결합하여 본 과제의 hidden test 조건에 맞게 구성한 것이다.
