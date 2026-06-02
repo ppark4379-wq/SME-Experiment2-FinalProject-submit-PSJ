@@ -97,7 +97,7 @@ Agent AI는 다음 항목에 활용되었다.
 | 90% error | 2.987781 m |
 | 95% error | 6.416700 m |
 | Max error | 35.076792 m |
-| Runtime | 70.088210 s |
+| Runtime | 32.583064 s |
 | `p_hat` shape | `(2, 700)` |
 
 Mean error는 1.786055 m, median error는 1.048367 m로 나타났다. 이는 대부분의 사용자에 대해 localization error가 낮게 유지되었음을 의미한다. 또한 90% error가 2.987781 m이므로, 전체 사용자 중 상당수는 3 m 이내의 오차 범위에 들어왔다. RMSE는 3.342737 m로 mean error보다 크다. 이는 max error가 35.076792 m인 long-tail case가 남아 있기 때문이다.
