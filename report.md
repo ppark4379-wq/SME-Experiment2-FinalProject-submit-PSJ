@@ -1,6 +1,6 @@
 # Smart Mobility Engineering Experiment 2 Final Project Report
 Student ID: 12214278
-Name: 박성준
+/Name: 박성준
 
 ## 1. Motivation & Introduction
 
